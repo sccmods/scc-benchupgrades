@@ -10,8 +10,9 @@
 //   - Every other time the game gives you a gun you get your modded version, as in retail: the starting
 //     loadout when a map loads, a respawn / checkpoint reload, and ConvictionCheckpoints' checkpoint
 //     jumps (they go through the game's own checkpoint load).
-//   - A gun that has attachments keeps them if you drop it and pick it up again (the game keeps the
-//     attachment objects on the weapon and reattaches them before it would apply the profile).
+//   - A gun that has attachments keeps them if you drop it and pick it up again. A dropped gun can come
+//     back with no attachment instances (retail hides this by applying the profile on every pickup),
+//     so the guns carried with attachments this level are remembered and get the retail apply.
 //
 // How the game does it (Conviction_game.exe, image base 0x400000; thiscall, ecx = the weapon):
 //   0x53ED77  ApplyProfileUpgrades(pawn, removeLocked): for each class in the weapon's supported
@@ -245,6 +246,16 @@ Open g_open[kMaxOpen] = {};
 BYTE* g_inCall[kKinds] = {};  // pawn of the begin / end call of this kind running now
 BYTE* g_level = nullptr;      // LevelInfo the table belongs to
 
+// Guns the player has carried with attachments this level. Dropping a gun can leave it without its
+// attachment instances; retail then re-applies the profile on pickup, and so does the plugin for these.
+struct Kept {
+    BYTE* gun;
+    DWORD vtable;  // a freed gun's address reused by another class doesn't match
+};
+constexpr int kMaxKept = 32;
+Kept g_kept[kMaxKept] = {};
+int g_keptNext = 0;
+
 // The pawn's LevelInfo and the level time. False if the pawn can't be read.
 bool PawnTime(BYTE* pawn, BYTE** level, float* now) {
     __try {
@@ -263,6 +274,51 @@ void ForgetOldLevel(BYTE* level) {
     if (level == g_level) return;
     g_level = level;
     memset(g_open, 0, sizeof(g_open));
+    memset(g_kept, 0, sizeof(g_kept));
+    g_keptNext = 0;
+}
+
+DWORD VTable(BYTE* w) {
+    __try {
+        return w ? U32(w, 0) : 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+
+// Was this gun carried with attachments this level?
+bool WasKept(BYTE* w, BYTE* pawn) {
+    BYTE* level = nullptr;
+    float now = 0.0f;
+    if (!w || !PawnTime(pawn, &level, &now)) return false;
+    ForgetOldLevel(level);
+    DWORD vt = VTable(w);
+    for (const Kept& k : g_kept)
+        if (k.gun == w && k.vtable == vt) return true;
+    return false;
+}
+
+void Keep(BYTE* w, BYTE* pawn) {
+    if (!w || AttachedCount(w) == 0 || WasKept(w, pawn)) return;
+    BYTE* level = nullptr;
+    float now = 0.0f;
+    if (!PawnTime(pawn, &level, &now)) return;
+    g_kept[g_keptNext] = {w, VTable(w)};
+    g_keptNext = (g_keptNext + 1) % kMaxKept;
+}
+
+// Remember the carried guns that have attachments (before a pickup may drop one).
+void KeepCarried(BYTE* pawn) {
+    __try {
+        if (!IsPlayerPawn(pawn)) return;
+        BYTE* inv = PTR(pawn, P_Inventory);
+        if (!inv || PTR(inv, INV_Pawn) != pawn) return;
+        for (int i = 0; i < 2; ++i) {
+            BYTE* w = PTR(inv, INV_Weapons + 4 * i);
+            if (IsWeapon(w) && PTR(w, W_Owner) == pawn) Keep(w, pawn);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
 }
 
 // An entry that no longer counts: another level, timed out, or level time went back (checkpoint load).
@@ -330,6 +386,7 @@ void UpgradeCarried(BYTE* pawn, const char* why) {
             int before = AttachedCount(w);
             ApplyUpgrades(w, nullptr, pawn, 0);
             int after = AttachedCount(w);
+            Keep(w, pawn);
             if (g_cfg.log) Log("%s: slot %d %s %p attachments %d -> %d", why, i, ClassName(w), w, before, after);
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -339,6 +396,7 @@ void UpgradeCarried(BYTE* pawn, const char* why) {
 
 void StateBegin(int kind, BYTE* state) {
     MarkOpen(state, kind);
+    if (kind != kStash) KeepCarried(PTR(state, ST_Pawn));
     BYTE* outer = g_inCall[kind];
     g_inCall[kind] = PTR(state, ST_Pawn);
     reinterpret_cast<StateFn>(kStates[kind].begin)(state, nullptr);
@@ -377,14 +435,17 @@ void* const kEndHooks[kKinds] = {&Hook_StashEnd, &Hook_PickupEnd, &Hook_AutoEnd}
 void __fastcall Hook_GiveApply(BYTE* w, void*, BYTE* pawn, int removeLocked) {
     bool atStash = InState(kStash, pawn);
     bool field = Active() && !atStash && (InState(kPickup, pawn) || InState(kAutoPickup, pawn));
-    if (field) {
+    bool kept = field && WasKept(w, pawn);
+    if (field && !kept) {
         if (g_cfg.log) Log("field pickup: %s %p stays bare", ClassName(w), w);
         return;
     }
     ApplyUpgrades(w, nullptr, pawn, removeLocked);
+    Keep(w, pawn);
     if (g_cfg.log && g_cfg.enabled)
-        Log("%s: %s %p gets %d attachment(s)", atStash ? "taken at stash" : "given (spawn / load)",
-            ClassName(w), w, AttachedCount(w));
+        Log("%s: %s %p gets %d attachment(s)",
+            kept ? "picked up again" : atStash ? "taken at stash" : "given (spawn / load)", ClassName(w), w,
+            AttachedCount(w));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -452,7 +513,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (g_cfg.log) {
         g_log = OpenLog(g_dir, "ConvictionBenchUpgrades");
     }
-    Log("ConvictionBenchUpgrades 2 loaded: Enabled=%d UpgradeCarriedGuns=%d Coop=%d", g_cfg.enabled,
+    Log("ConvictionBenchUpgrades 3 loaded: Enabled=%d UpgradeCarriedGuns=%d Coop=%d", g_cfg.enabled,
         g_cfg.applyOnOpen, g_cfg.coop);
     if (!Install()) {
         Log("Unsupported game build; nothing was changed");
