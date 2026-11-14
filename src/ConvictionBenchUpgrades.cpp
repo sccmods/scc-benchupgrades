@@ -12,7 +12,8 @@
 //     goes through the game's own checkpoint load).
 //   - A gun that has attachments keeps them if you drop it and pick it up again. A dropped gun can come
 //     back with no attachment instances (retail hides this by applying the profile on every pickup),
-//     so the guns carried with attachments this level are remembered and get the retail apply.
+//     so the guns carried with attachments this level are remembered with the slots they had, and
+//     exactly those are put back (a guard's gun keeps the guard's set, not the profile's).
 //
 // How the game does it (Conviction_game.exe, image base 0x400000; thiscall, ecx = the weapon):
 //   0x53ED77  ApplyProfileUpgrades(pawn, removeLocked): for each class in the weapon's supported
@@ -63,6 +64,7 @@ namespace {
 // Game addresses
 // ---------------------------------------------------------------------------------------------
 constexpr DWORD FN_ApplyUpgrades = 0x0053ED77;
+constexpr DWORD FN_SpawnUpgrade = 0x0053EC45;   // thiscall(index), ret 4: spawn supported[index] and attach
 constexpr DWORD FN_GiveTo = 0x0053F53C;
 constexpr DWORD CALL_GiveApply = 0x0053F5A4;    // E8 -> ApplyProfileUpgrades, in GiveTo
 constexpr DWORD SLOT_Begin = 0xA4;
@@ -72,6 +74,8 @@ constexpr DWORD SLOT_GiveTo = 0x4E4;
 constexpr DWORD G_NetSession = 0x0142DFC4;      // != 0: networked lockstep session
 
 constexpr DWORD W_Owner = 0x7C;
+constexpr DWORD W_Supported = 0xD90;
+constexpr DWORD W_SupportedCount = 0xD94;
 constexpr DWORD W_Upgrades = 0xDA0;
 constexpr DWORD W_UpgradeCount = 0xDA4;
 constexpr DWORD A_Flags64 = 0x64;               // bit 0x100000: player pawn
@@ -98,6 +102,7 @@ struct Sig {
 };
 const Sig kSigs[] = {
     {FN_ApplyUpgrades, "55 8B EC 51 51 53 56 8B F1 8B 4D 08 E8", "ApplyProfileUpgrades"},
+    {FN_SpawnUpgrade, "55 8B EC 8B 45 08 83 EC 0C 53 8B D9 8B 8B 94 0D", "spawn upgrade at index"},
     // GiveTo: if (!ReattachUpgrades()) ApplyProfileUpgrades(owner, 0)
     {0x0053F593, "8B CE E8 52 F4 FF FF 85 C0 75 0B 50 FF 76 7C 8B CE E8 CE F7 FF FF", "GiveTo apply call"},
     {0x00763148, "55 8D 6C 24 88 81 EC D4 00 00 00", "stash state begin"},
@@ -219,7 +224,24 @@ int AttachedCount(BYTE* w) {
     }
 }
 
+// Bit i set: slot i (supported index i) holds an instance. 0 if the lists don't line up.
+DWORD AttachedMask(BYTE* w) {
+    __try {
+        int n = I32(w, W_UpgradeCount);
+        DWORD* arr = reinterpret_cast<DWORD*>(PTR(w, W_Upgrades));
+        if (n <= 0 || n > 32 || !arr || I32(w, W_SupportedCount) != n) return 0;
+        DWORD m = 0;
+        for (int i = 0; i < n; ++i)
+            if (arr[i]) m |= 1u << i;
+        return m;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+
 using ApplyFn = void(__fastcall*)(BYTE* w, void*, BYTE* pawn, int removeLocked);
+using SpawnUpgradeFn = int(__fastcall*)(BYTE* w, void*, int index);
+const SpawnUpgradeFn SpawnUpgrade = reinterpret_cast<SpawnUpgradeFn>(FN_SpawnUpgrade);
 using StateFn = void(__fastcall*)(BYTE* state, void*);
 const ApplyFn ApplyUpgrades = reinterpret_cast<ApplyFn>(FN_ApplyUpgrades);
 
@@ -252,10 +274,12 @@ BYTE* g_inCall[kKinds] = {};  // pawn of the begin / end call of this kind runni
 scc::LevelWatch g_level;      // map load, LevelInfo change or checkpoint load empties the tables
 
 // Guns the player has carried with attachments this level. Dropping a gun can leave it without its
-// attachment instances; retail then re-applies the profile on pickup, and so does the plugin for these.
+// attachment instances; retail then re-applies the profile on pickup. The plugin puts back the slots
+// the gun had instead, so a gun taken from a guard keeps the guard's attachments.
 struct Kept {
     BYTE* gun;
     DWORD vtable;  // a freed gun's address reused by another class doesn't match
+    DWORD mask;    // AttachedMask when last seen with attachments
 };
 constexpr int kMaxKept = 32;
 Kept g_kept[kMaxKept] = {};
@@ -291,25 +315,47 @@ DWORD VTable(BYTE* w) {
     }
 }
 
-// Was this gun carried with attachments this level?
-bool WasKept(BYTE* w, BYTE* pawn) {
+// The entry of a gun carried with attachments this level, or null.
+Kept* FindKept(BYTE* w, BYTE* pawn) {
     BYTE* level = nullptr;
     float now = 0.0f;
-    if (!w || !PawnTime(pawn, &level, &now)) return false;
+    if (!w || !PawnTime(pawn, &level, &now)) return nullptr;
     ForgetOldLevel(level, now);
     DWORD vt = VTable(w);
-    for (const Kept& k : g_kept)
-        if (k.gun == w && k.vtable == vt) return true;
-    return false;
+    for (Kept& k : g_kept)
+        if (k.gun == w && k.vtable == vt) return &k;
+    return nullptr;
 }
 
+// Remember the gun's attachments (refreshed each time it is seen with some).
 void Keep(BYTE* w, BYTE* pawn) {
-    if (!w || AttachedCount(w) == 0 || WasKept(w, pawn)) return;
+    if (!w || AttachedCount(w) == 0) return;
+    DWORD mask = AttachedMask(w);
+    if (Kept* k = FindKept(w, pawn)) {
+        if (mask) k->mask = mask;
+        return;
+    }
     BYTE* level = nullptr;
     float now = 0.0f;
     if (!PawnTime(pawn, &level, &now)) return;
-    g_kept[g_keptNext] = {w, VTable(w)};
+    g_kept[g_keptNext] = {w, VTable(w), mask};
     g_keptNext = (g_keptNext + 1) % kMaxKept;
+}
+
+// Put back the slots in mask that are empty. Returns how many were attached.
+int Restore(BYTE* w, DWORD mask) {
+    int got = 0;
+    __try {
+        // 0x53EC45 indexes the slots by supported index unchecked: only when both lists line up.
+        int n = I32(w, W_SupportedCount);
+        DWORD* slots = reinterpret_cast<DWORD*>(PTR(w, W_Upgrades));
+        if (n <= 0 || n > 32 || !PTR(w, W_Supported) || !slots || I32(w, W_UpgradeCount) != n) return 0;
+        for (int i = 0; i < n; ++i)
+            if ((mask & (1u << i)) && !slots[i] && SpawnUpgrade(w, nullptr, i) && slots[i]) ++got;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        Log("exception while restoring attachments on %p", w);
+    }
+    return got;
 }
 
 // Remember the carried guns that have attachments (before a pickup may drop one).
@@ -460,12 +506,13 @@ void* const kEndHooks[kKinds] = {&Hook_StashEnd, &Hook_PickupEnd, &Hook_AutoEnd}
 void __fastcall Hook_GiveApply(BYTE* w, void*, BYTE* pawn, int removeLocked) {
     bool atStash = InState(kStash, pawn);
     bool field = Active() && !atStash && (InState(kPickup, pawn) || InState(kAutoPickup, pawn));
-    bool kept = field && WasKept(w, pawn);
+    Kept* k = field ? FindKept(w, pawn) : nullptr;
+    bool kept = k != nullptr;
     if (field && !kept) {
         if (g_cfg.log) Log("field pickup: %s %p stays bare", ClassName(w), w);
         return;
     }
-    ApplyUpgrades(w, nullptr, pawn, removeLocked);
+    if (!kept || !k->mask || Restore(w, k->mask) == 0) ApplyUpgrades(w, nullptr, pawn, removeLocked);
     Keep(w, pawn);
     if (g_cfg.log && g_cfg.enabled)
         Log("%s: %s %p gets %d attachment(s)",
@@ -541,7 +588,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (g_cfg.log) {
         g_log = OpenLog(g_dir, "ConvictionBenchUpgrades");
     }
-    Log("ConvictionBenchUpgrades 3 loaded: Enabled=%d UpgradeCarriedGuns=%d Coop=%d", g_cfg.enabled,
+    Log("ConvictionBenchUpgrades 4 loaded: Enabled=%d UpgradeCarriedGuns=%d Coop=%d", g_cfg.enabled,
         g_cfg.applyOnOpen, g_cfg.coop);
     if (!Install()) {
         Log("Unsupported game build; nothing was changed");
