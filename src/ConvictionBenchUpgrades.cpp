@@ -81,6 +81,10 @@ constexpr DWORD INV_Weapons = 0x48;             // two weapon slots
 constexpr DWORD ST_Pawn = 0x5C;
 constexpr DWORD A_Level = 0x130;                // actor -> LevelInfo
 constexpr DWORD LI_TimeSeconds = 0x688;         // float, level time (the same on both co-op PCs)
+constexpr DWORD FN_LevelInfo = 0x00592735;      // cdecl: engine level's actor 0 (LevelInfo) or null
+constexpr DWORD LI_GameInfo = 0x7FC;
+constexpr DWORD GI_Players = 0x3C0;             // TArray<PlayerController*>: data, count
+constexpr DWORD PC_Pawn = 0x388;
 
 // A state that never ended (map unloaded or checkpoint loaded mid-pickup) stops counting after this
 // much level time.
@@ -102,6 +106,7 @@ const Sig kSigs[] = {
     {0x00767175, "56 8B F1 8B 06 6A 01 FF 90 38 01 00", "pickup state end"},
     {0x00766400, "55 8B EC 83 EC 0C 53 56 8B F1 8B 06", "auto pickup state begin"},
     {0x00766244, "56 8B F1 8B 06 6A 01 FF 90 38 01 00", "auto pickup state end"},
+    {FN_LevelInfo, "E8 29 05 20 00 85 C0 74 0C 8B 10 8B C8 FF 92 04 01 00 00", "GetLevelInfo"},
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -244,7 +249,7 @@ struct Open {
 constexpr int kMaxOpen = 8;
 Open g_open[kMaxOpen] = {};
 BYTE* g_inCall[kKinds] = {};  // pawn of the begin / end call of this kind running now
-BYTE* g_level = nullptr;      // LevelInfo the table belongs to
+scc::LevelWatch g_level;      // map load, LevelInfo change or checkpoint load empties the tables
 
 // Guns the player has carried with attachments this level. Dropping a gun can leave it without its
 // attachment instances; retail then re-applies the profile on pickup, and so does the plugin for these.
@@ -269,10 +274,10 @@ bool PawnTime(BYTE* pawn, BYTE** level, float* now) {
     }
 }
 
-// A new level: every entry belongs to pawns and states of the old one (their addresses may be reused).
-void ForgetOldLevel(BYTE* level) {
-    if (level == g_level) return;
-    g_level = level;
+// A new level or a checkpoint load: every entry belongs to pawns, guns and states that are gone (their
+// addresses may be reused, and a new map's LevelInfo can land at the old address).
+void ForgetOldLevel(BYTE* level, float now) {
+    if (!g_level.Changed(level, now)) return;
     memset(g_open, 0, sizeof(g_open));
     memset(g_kept, 0, sizeof(g_kept));
     g_keptNext = 0;
@@ -291,7 +296,7 @@ bool WasKept(BYTE* w, BYTE* pawn) {
     BYTE* level = nullptr;
     float now = 0.0f;
     if (!w || !PawnTime(pawn, &level, &now)) return false;
-    ForgetOldLevel(level);
+    ForgetOldLevel(level, now);
     DWORD vt = VTable(w);
     for (const Kept& k : g_kept)
         if (k.gun == w && k.vtable == vt) return true;
@@ -337,7 +342,7 @@ void MarkOpen(BYTE* state, int kind) {
     BYTE* level = nullptr;
     float now = 0.0f;
     if (!PawnTime(pawn, &level, &now)) return;  // no level: InState can't match it anyway
-    ForgetOldLevel(level);
+    ForgetOldLevel(level, now);
     Open* slot = nullptr;
     for (Open& o : g_open)
         if (o.state == state) slot = &o;
@@ -362,7 +367,7 @@ bool InState(int kind, BYTE* pawn) {
     BYTE* level = nullptr;
     float now = 0.0f;
     if (!PawnTime(pawn, &level, &now)) return false;
-    ForgetOldLevel(level);
+    ForgetOldLevel(level, now);
     for (const Open& o : g_open)
         if (o.kind == kind && o.pawn == pawn && !Expired(o, level, now)) return true;
     return false;
@@ -392,6 +397,26 @@ void UpgradeCarried(BYTE* pawn, const char* why) {
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         Log("%s: exception while upgrading carried guns", why);
     }
+}
+
+// Turning the mod off offline: the guns carried now get what retail would have given them (field
+// pickups were left bare). Game thread, from ConvictionReload only (never inside a give).
+void UpgradeAllPlayers(const char* why) {
+    BYTE* pawns[8];
+    int n = 0;
+    __try {
+        BYTE* li = reinterpret_cast<BYTE*(__cdecl*)()>(FN_LevelInfo)();
+        BYTE* gi = li ? PTR(li, LI_GameInfo) : nullptr;
+        BYTE** pcs = gi ? reinterpret_cast<BYTE**>(PTR(gi, GI_Players)) : nullptr;
+        int count = gi ? I32(gi, GI_Players + 4) : 0;
+        for (int i = 0; pcs && i < count && i < 8; ++i) {
+            BYTE* pawn = pcs[i] ? PTR(pcs[i], PC_Pawn) : nullptr;
+            if (IsPlayerPawn(pawn)) pawns[n++] = pawn;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return;
+    }
+    for (int i = 0; i < n; ++i) UpgradeCarried(pawns[i], why);
 }
 
 void StateBegin(int kind, BYTE* state) {
@@ -469,6 +494,9 @@ bool RedirectCall(DWORD at, DWORD expectTarget, void* to) {
     return Patch(at, code, 5);
 }
 
+bool g_installed = false;
+bool g_rulesOn = false;  // Enabled as of the last load / ConvictionReload (the INI watcher may change g_cfg first)
+
 bool Install() {
     bool ok = true;
     for (const Sig& s : kSigs)
@@ -519,18 +547,23 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
         Log("Unsupported game build; nothing was changed");
         return TRUE;
     }
+    g_installed = true;
+    g_rulesOn = g_cfg.enabled;
+    if (!scc::InstallLevelGen()) Log("Map load counter not hooked; tables reset on LevelInfo or level time only");
     Log("Hooks installed (give %08lX, stash / pickup / auto pickup states)", CALL_GiveApply);
     return TRUE;
 }
 
 // Re-reads this mod's INI and applies every setting that can change while the game runs.
 // Called by Conviction.Sync on the game thread, outside a running co-op match. Returns 1.
-// Every setting is read at use time, so a reload is just LoadConfig.
+// Every setting is read at use time. Enabled 1 -> 0 offline also upgrades the carried guns.
 extern "C" __declspec(dllexport) int __cdecl ConvictionReload() {
     if (!g_ini[0]) return 1;  // not loaded into the game
     LoadConfig();
     IniTime(&g_iniTime);
     Log("Settings reloaded (Conviction.Sync): Enabled=%d UpgradeCarriedGuns=%d Coop=%d", g_cfg.enabled,
         g_cfg.applyOnOpen, g_cfg.coop);
+    if (g_installed && g_rulesOn && !g_cfg.enabled && !Networked()) UpgradeAllPlayers("mod turned off");
+    g_rulesOn = g_cfg.enabled;
     return 1;
 }
