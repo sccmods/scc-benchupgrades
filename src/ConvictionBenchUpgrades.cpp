@@ -8,8 +8,8 @@
 //   - Using a weapon stash puts the unlocked attachments on every gun you carry, and a gun you take
 //     from the stash comes with them.
 //   - Every other time the game gives you a gun you get your modded version, as in retail: the starting
-//     loadout when a map loads, a respawn / checkpoint reload, and ConvictionCheckpoints' checkpoint
-//     jumps (they go through the game's own checkpoint load).
+//     loadout when a map loads, a respawn / checkpoint reload, and checkpoint jumps (anything that
+//     goes through the game's own checkpoint load).
 //   - A gun that has attachments keeps them if you drop it and pick it up again. A dropped gun can come
 //     back with no attachment instances (retail hides this by applying the profile on every pickup),
 //     so the guns carried with attachments this level are remembered and get the retail apply.
