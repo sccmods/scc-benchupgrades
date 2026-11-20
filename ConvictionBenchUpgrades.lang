@@ -13,7 +13,6 @@ da=TILBEHØR VED DEPOT
 ru=ОБВЕС В ТАЙНИКЕ
 uk=МОДУЛІ В СХОВАНЦІ
 zh=配件仅限武器箱
-ar=ملحقات من المخبأ فقط
 
 en=Guns you pick up in the field have no attachments. Use a weapon stash to put them on.
 fr=Les armes ramassées sur le terrain n'ont pas d'accessoires. Passez par une cache d'armes pour les équiper.
@@ -27,7 +26,6 @@ da=Våben, du samler op i felten, har intet tilbehør. Brug et våbendepot til a
 ru=Подобранное оружие лишено обвеса. Установить его можно в тайнике с оружием.
 uk=Підібрана на місці зброя не має модулів. Встановити їх можна у схованці зі зброєю.
 zh=战场上捡到的枪没有配件。需在武器箱处加装。
-ar=الأسلحة التي تلتقطها في الميدان بلا ملحقات. استخدم مخبأ الأسلحة لتركيبها.
 
 en=On: field pickups are bare; attachments go on at a weapon stash.
 fr=Activé : les armes ramassées n'ont pas d'accessoires ; on les monte à une cache d'armes.
@@ -41,7 +39,6 @@ da=Til: opsamlede våben er uden tilbehør; det monteres ved et våbendepot.
 ru=Вкл.: подобранное оружие без обвеса, обвес ставится в тайнике с оружием.
 uk=Увімк.: підібрана зброя без модулів; модулі встановлюються у схованці зі зброєю.
 zh=开启：捡到的枪不带配件，配件需在武器箱加装。
-ar=عند التفعيل: الأسلحة الملتقطة بلا ملحقات؛ وتركب الملحقات في مخبأ الأسلحة.
 
 en=UPGRADE CARRIED GUNS AT STASH
 fr=ÉQUIPER LES ARMES PORTÉES
@@ -55,7 +52,6 @@ da=OPGRADÉR MEDBRAGTE VÅBEN VED DEPOT
 ru=ОБВЕС СВОЕГО ОРУЖИЯ В ТАЙНИКЕ
 uk=ПОКРАЩУВАТИ СВОЮ ЗБРОЮ В СХОВАНЦІ
 zh=武器箱升级随身枪械
-ar=ترقية الأسلحة المحمولة في المخبأ
 
 en=Using a stash also puts attachments on the guns you already carry.
 fr=Une cache d'armes ajoute aussi les accessoires aux armes que vous portez déjà.
@@ -69,7 +65,6 @@ da=Et depot monterer også tilbehør på de våben, du allerede bærer.
 ru=Тайник ставит обвес и на оружие, которое уже при вас.
 uk=Схованка також встановлює модулі на зброю, яка вже при вас.
 zh=使用武器箱时，也为你已携带的枪加装配件。
-ar=استخدام المخبأ يركب الملحقات أيضا على الأسلحة التي تحملها.
 
 en=USE IN CO-OP
 fr=UTILISER EN COOP
@@ -83,7 +78,6 @@ da=BRUG I CO-OP
 ru=В КООПЕРАТИВЕ
 uk=У КООПЕРАТИВІ
 zh=合作中启用
-ar=تفعيل في التعاوني
 
 en=Use online too. Both players need the mod.
 fr=Actif aussi en ligne. Les deux joueurs doivent avoir le mod.
@@ -97,4 +91,3 @@ da=Også online. Begge spillere skal have modden.
 ru=Работает и по сети. Мод нужен обоим игрокам.
 uk=Працює і в онлайн-грі. Мод потрібен обом гравцям.
 zh=联机时也生效。双方都需安装此模组。
-ar=يعمل عبر الإنترنت أيضا. يحتاج كلا اللاعبين إلى التعديل.
