@@ -2,16 +2,16 @@
 # One group per English text (en=...), then each language. check-ini lists what is missing.
 
 en=STASH-ONLY ATTACHMENTS
-fr=ACCESSOIRES À LA CACHE
-it=ACCESSORI SOLO AL DEPOSITO
-de=AUFSÄTZE NUR AM VERSTECK
-es=ACCESORIOS SOLO EN ALIJO
-nb=TILBEHØR KUN VED VÅPENLAGER
-nl=OPZETSTUKKEN ALLEEN BIJ KIST
-sv=TILLBEHÖR BARA VID FÖRRÅD
-da=TILBEHØR KUN VED DEPOT
-ru=ОБВЕС ТОЛЬКО В ТАЙНИКЕ
-uk=МОДУЛІ ЛИШЕ В СХОВАНЦІ
+fr=ACCESSOIRES EN CACHE
+it=ACCESSORI AL DEPOSITO
+de=AUFSÄTZE AM VERSTECK
+es=ACCESORIOS EN EL ALIJO
+nb=TILBEHØR VED LAGER
+nl=OPZETSTUKKEN BIJ KIST
+sv=TILLBEHÖR VID FÖRRÅD
+da=TILBEHØR VED DEPOT
+ru=ОБВЕС В ТАЙНИКЕ
+uk=МОДУЛІ В СХОВАНЦІ
 zh=配件仅限武器箱
 ar=ملحقات من المخبأ فقط
 
