@@ -1,4 +1,5 @@
-// ConvictionBenchUpgrades - Ultimate ASI Loader plugin for Splinter Cell: Conviction (PC, Conviction_game.exe 1.04).
+// ConvictionBenchUpgrades - Ultimate ASI Loader plugin for Splinter Cell: Conviction (PC, Conviction_game.exe
+// retail 1.04 and the Ubisoft Connect 2015 build; addresses in comments are retail).
 //
 // Guns picked up in the field have no attachments; a weapon stash (the "mod bench") puts them on.
 // In the retail game, every gun the player is given at once gets every attachment unlocked for its type
@@ -61,17 +62,17 @@ using scc::CheckBytes;
 namespace {
 
 // ---------------------------------------------------------------------------------------------
-// Game addresses
+// Game addresses: scc::VA(retail 1.04, Ubisoft Connect 2015), 0 on any other build
 // ---------------------------------------------------------------------------------------------
-constexpr DWORD FN_ApplyUpgrades = 0x0053ED77;
-constexpr DWORD FN_SpawnUpgrade = 0x0053EC45;   // thiscall(index), ret 4: spawn supported[index] and attach
-constexpr DWORD FN_GiveTo = 0x0053F53C;
-constexpr DWORD CALL_GiveApply = 0x0053F5A4;    // E8 -> ApplyProfileUpgrades, in GiveTo
+const DWORD FN_ApplyUpgrades = scc::VA(0x0053ED77, 0x0053F4A6);
+const DWORD FN_SpawnUpgrade = scc::VA(0x0053EC45, 0x0053F374);   // thiscall(index), ret 4: spawn supported[index] and attach
+const DWORD FN_GiveTo = scc::VA(0x0053F53C, 0x0053FC6B);
+const DWORD CALL_GiveApply = scc::VA(0x0053F5A4, 0x0053FCD3);    // E8 -> ApplyProfileUpgrades, in GiveTo
 constexpr DWORD SLOT_Begin = 0xA4;
 constexpr DWORD SLOT_End = 0xAC;
-constexpr DWORD VT_BasicWeapon = 0x00FAD7FC;
+const DWORD VT_BasicWeapon = scc::VA(0x00FAD7FC, 0x00FAD834);
 constexpr DWORD SLOT_GiveTo = 0x4E4;
-constexpr DWORD G_NetSession = 0x0142DFC4;      // != 0: networked lockstep session
+const DWORD G_NetSession = scc::VA(0x0142DFC4, 0x0142F084);      // != 0: networked lockstep session
 
 constexpr DWORD W_Owner = 0x7C;
 constexpr DWORD W_Supported = 0xD90;
@@ -85,7 +86,7 @@ constexpr DWORD INV_Weapons = 0x48;             // two weapon slots
 constexpr DWORD ST_Pawn = 0x5C;
 constexpr DWORD A_Level = 0x130;                // actor -> LevelInfo
 constexpr DWORD LI_TimeSeconds = 0x688;         // float, level time (the same on both co-op PCs)
-constexpr DWORD FN_LevelInfo = 0x00592735;      // cdecl: engine level's actor 0 (LevelInfo) or null
+const DWORD FN_LevelInfo = scc::VA(0x00592735, 0x00592CA9);      // cdecl: engine level's actor 0 (LevelInfo) or null
 constexpr DWORD LI_GameInfo = 0x7FC;
 constexpr DWORD GI_Players = 0x3C0;             // TArray<PlayerController*>: data, count
 constexpr DWORD PC_Pawn = 0x388;
@@ -95,24 +96,35 @@ constexpr DWORD PC_Pawn = 0x388;
 constexpr float kPickupTimeout = 8.0f;
 constexpr float kStashTimeout = 120.0f;
 
+// Expected bytes at each address. ubi / ubiHex: the Ubisoft Connect address, and its bytes where they
+// differ from retail (null = the same bytes).
 struct Sig {
-    DWORD va;
+    DWORD va, ubi;
     const char* hex;
+    const char* ubiHex;
     const char* what;
 };
 const Sig kSigs[] = {
-    {FN_ApplyUpgrades, "55 8B EC 51 51 53 56 8B F1 8B 4D 08 E8", "ApplyProfileUpgrades"},
-    {FN_SpawnUpgrade, "55 8B EC 8B 45 08 83 EC 0C 53 8B D9 8B 8B 94 0D", "spawn upgrade at index"},
+    {0x0053ED77, 0x0053F4A6, "55 8B EC 51 51 53 56 8B F1 8B 4D 08 E8", nullptr, "ApplyProfileUpgrades"},
+    {0x0053EC45, 0x0053F374, "55 8B EC 8B 45 08 83 EC 0C 53 8B D9 8B 8B 94 0D", nullptr, "spawn upgrade at index"},
     // GiveTo: if (!ReattachUpgrades()) ApplyProfileUpgrades(owner, 0)
-    {0x0053F593, "8B CE E8 52 F4 FF FF 85 C0 75 0B 50 FF 76 7C 8B CE E8 CE F7 FF FF", "GiveTo apply call"},
-    {0x00763148, "55 8D 6C 24 88 81 EC D4 00 00 00", "stash state begin"},
-    {0x007627F9, "56 8B F1 FF B6 20 01 00 00 8B 06 FF 90 1C 01 00 00", "stash state end"},
-    {0x0076788E, "56 8B F1 8B 46 5C 81 A0 3C 0A 00 00", "pickup state begin"},
-    {0x00767175, "56 8B F1 8B 06 6A 01 FF 90 38 01 00", "pickup state end"},
-    {0x00766400, "55 8B EC 83 EC 0C 53 56 8B F1 8B 06", "auto pickup state begin"},
-    {0x00766244, "56 8B F1 8B 06 6A 01 FF 90 38 01 00", "auto pickup state end"},
-    {FN_LevelInfo, "E8 29 05 20 00 85 C0 74 0C 8B 10 8B C8 FF 92 04 01 00 00", "GetLevelInfo"},
+    {0x0053F593, 0x0053FCC2, "8B CE E8 52 F4 FF FF 85 C0 75 0B 50 FF 76 7C 8B CE E8 CE F7 FF FF", nullptr,
+     "GiveTo apply call"},
+    {0x00763148, 0x00763495, "55 8D 6C 24 88 81 EC D4 00 00 00", nullptr, "stash state begin"},
+    {0x007627F9, 0x00762B41, "56 8B F1 FF B6 20 01 00 00 8B 06 FF 90 1C 01 00 00", nullptr, "stash state end"},
+    {0x0076788E, 0x00767BD6, "56 8B F1 8B 46 5C 81 A0 3C 0A 00 00", nullptr, "pickup state begin"},
+    {0x00767175, 0x007674BD, "56 8B F1 8B 06 6A 01 FF 90 38 01 00", nullptr, "pickup state end"},
+    {0x00766400, 0x0076674D, "55 8B EC 83 EC 0C 53 56 8B F1 8B 06", nullptr, "auto pickup state begin"},
+    {0x00766244, 0x00766591, "56 8B F1 8B 06 6A 01 FF 90 38 01 00", nullptr, "auto pickup state end"},
+    {0x00592735, 0x00592CA9, "E8 29 05 20 00 85 C0 74 0C 8B 10 8B C8 FF 92 04 01 00 00",
+     "E8 1E 02 20 00 85 C0 74 0C 8B 10 8B C8 FF 92 04 01 00 00", "GetLevelInfo"},
 };
+
+// The running build's address and bytes of a signature.
+DWORD SigVA(const Sig& s) { return scc::VA(s.va, s.ubi); }
+const char* SigHex(const Sig& s) {
+    return scc::GameBuild() == scc::BUILD_UBI2015 && s.ubiHex ? s.ubiHex : s.hex;
+}
 
 // ---------------------------------------------------------------------------------------------
 // Config / log
@@ -255,9 +267,9 @@ struct StateHook {
     DWORD vtable, begin, end;
 };
 const StateHook kStates[kKinds] = {
-    {0x010A8214, 0x00763148, 0x007627F9},  // UUseWeaponStashState
-    {0x010A951C, 0x0076788E, 0x00767175},  // UPickUpState
-    {0x010A9164, 0x00766400, 0x00766244},  // UAutoPickUpState
+    {scc::VA(0x010A8214, 0x010A826C), scc::VA(0x00763148, 0x00763495), scc::VA(0x007627F9, 0x00762B41)},  // UUseWeaponStashState
+    {scc::VA(0x010A951C, 0x010A9574), scc::VA(0x0076788E, 0x00767BD6), scc::VA(0x00767175, 0x007674BD)},  // UPickUpState
+    {scc::VA(0x010A9164, 0x010A91BC), scc::VA(0x00766400, 0x0076674D), scc::VA(0x00766244, 0x00766591)},  // UAutoPickUpState
 };
 
 // States between begin and end. A state object is reused, so it is keyed by pointer.
@@ -545,10 +557,14 @@ bool g_installed = false;
 bool g_rulesOn = false;  // Enabled as of the last load / ConvictionReload (the INI watcher may change g_cfg first)
 
 bool Install() {
+    if (scc::GameBuild() == scc::BUILD_UNKNOWN) {
+        Log("Conviction_game.exe build not known (neither retail 1.04 nor Ubisoft Connect 2015)");
+        return false;
+    }
     bool ok = true;
     for (const Sig& s : kSigs)
-        if (!CheckBytes(s.va, s.hex)) {
-            Log("Signature mismatch at %08lX (%s)", s.va, s.what);
+        if (!CheckBytes(SigVA(s), SigHex(s))) {
+            Log("Signature mismatch at %08lX (%s)", SigVA(s), s.what);
             ok = false;
         }
     for (int k = 0; k < kKinds; ++k) {
@@ -588,8 +604,8 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (g_cfg.log) {
         g_log = OpenLog(g_dir, "ConvictionBenchUpgrades");
     }
-    Log("ConvictionBenchUpgrades 4 loaded: Enabled=%d UpgradeCarriedGuns=%d Coop=%d", g_cfg.enabled,
-        g_cfg.applyOnOpen, g_cfg.coop);
+    Log("ConvictionBenchUpgrades 4 loaded: Enabled=%d UpgradeCarriedGuns=%d Coop=%d (game build: %s)", g_cfg.enabled,
+        g_cfg.applyOnOpen, g_cfg.coop, scc::BuildName(scc::GameBuild()));
     if (!Install()) {
         Log("Unsupported game build; nothing was changed");
         return TRUE;
