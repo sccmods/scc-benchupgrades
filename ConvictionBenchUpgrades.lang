@@ -1,0 +1,93 @@
+# ConvictionBenchUpgrades: the INI's ;@ text in every language the mod manager offers. UTF-8.
+# One group per English text (en=...), then each language. check-ini lists what is missing.
+
+en=STASH-ONLY ATTACHMENTS
+fr=ACCESSOIRES EN CACHE
+it=ACCESSORI IN DEPOSITO
+de=VERSTECK-AUFSÄTZE
+es=ACCESORIOS EN ALIJO
+nb=TILBEHØR VED LAGER
+nl=OPZETSTUKKEN BIJ KIST
+sv=TILLBEHÖR VID FÖRRÅD
+da=TILBEHØR VED DEPOT
+ru=ОБВЕС В ТАЙНИКЕ
+uk=МОДУЛІ В СХОВАНЦІ
+zh=配件仅限武器箱
+
+en=Guns you pick up in the field have no attachments. Use a weapon stash to put them on.
+fr=Les armes ramassées sur le terrain n'ont pas d'accessoires. Passez par une cache d'armes pour les équiper.
+it=Le armi raccolte sul campo non hanno accessori. Montali presso un deposito armi.
+de=Aufgesammelte Waffen haben keine Aufsätze. Am Waffenversteck kannst du sie anbringen.
+es=Las armas que recoges sobre el terreno no tienen accesorios. Ponlos en un alijo de armas.
+nb=Våpen du plukker opp i felten har ikke tilbehør. Bruk et våpenlager for å montere det.
+nl=Wapens die je in het veld oppakt hebben geen opzetstukken. Zet ze erop bij een wapenkist.
+sv=Vapen du plockar upp i fält saknar tillbehör. Använd ett vapenförråd för att sätta på dem.
+da=Våben, du samler op i felten, har intet tilbehør. Brug et våbendepot til at montere det.
+ru=Подобранное оружие лишено обвеса. Установить его можно в тайнике с оружием.
+uk=Підібрана на місці зброя не має модулів. Встановити їх можна у схованці зі зброєю.
+zh=战场上捡到的枪没有配件。需在武器箱处加装。
+
+en=On: field pickups are bare; attachments go on at a weapon stash.
+fr=Activé : les armes ramassées n'ont pas d'accessoires ; on les monte à une cache d'armes.
+it=Attivo: le armi raccolte sono senza accessori; si montano presso un deposito armi.
+de=An: Aufgesammelte Waffen sind nackt; Aufsätze gibt es am Waffenversteck.
+es=Activado: las armas recogidas llegan sin accesorios; se montan en un alijo de armas.
+nb=På: våpen fra felten er uten tilbehør; det monteres ved et våpenlager.
+nl=Aan: opgepakte wapens zijn kaal; opzetstukken gaan erop bij een wapenkist.
+sv=På: upplockade vapen saknar tillbehör; de monteras vid ett vapenförråd.
+da=Til: opsamlede våben er uden tilbehør; det monteres ved et våbendepot.
+ru=Вкл.: подобранное оружие без обвеса, обвес ставится в тайнике с оружием.
+uk=Увімк.: підібрана зброя без модулів; модулі встановлюються у схованці зі зброєю.
+zh=开启：捡到的枪不带配件，配件需在武器箱加装。
+
+en=UPGRADE CARRIED GUNS AT STASH
+fr=ÉQUIPER LES ARMES PORTÉES
+it=POTENZIA LE ARMI IN DOTAZIONE
+de=GETRAGENE WAFFEN AM VERSTECK AUFRÜSTEN
+es=MEJORAR TUS ARMAS EN EL ALIJO
+nb=OPPGRADER MEDBRAKTE VÅPEN VED LAGER
+nl=GEDRAGEN WAPENS UPGRADEN BIJ KIST
+sv=UPPGRADERA MEDFÖRDA VAPEN VID FÖRRÅD
+da=OPGRADÉR MEDBRAGTE VÅBEN VED DEPOT
+ru=ОБВЕС СВОЕГО ОРУЖИЯ В ТАЙНИКЕ
+uk=ПОКРАЩУВАТИ СВОЮ ЗБРОЮ В СХОВАНЦІ
+zh=武器箱升级随身枪械
+
+en=Using a stash also puts attachments on the guns you already carry.
+fr=Une cache d'armes ajoute aussi les accessoires aux armes que vous portez déjà.
+it=Usare un deposito monta gli accessori anche sulle armi che hai già con te.
+de=Ein Waffenversteck rüstet auch die Waffen auf, die du schon trägst.
+es=Al usar un alijo también se montan accesorios en las armas que ya llevas.
+nb=Bruk av et våpenlager monterer også tilbehør på våpnene du allerede bærer.
+nl=Een wapenkist zet ook opzetstukken op de wapens die je al draagt.
+sv=Ett vapenförråd sätter även tillbehör på vapnen du redan bär.
+da=Et depot monterer også tilbehør på de våben, du allerede bærer.
+ru=Тайник ставит обвес и на оружие, которое уже при вас.
+uk=Схованка також встановлює модулі на зброю, яка вже при вас.
+zh=使用武器箱时，也为你已携带的枪加装配件。
+
+en=USE IN CO-OP
+fr=UTILISER EN COOP
+it=USA IN CO-OP
+de=IM KOOP NUTZEN
+es=USAR EN COOPERATIVO
+nb=BRUK I CO-OP
+nl=GEBRUIKEN IN COÖP
+sv=ANVÄND I CO-OP
+da=BRUG I CO-OP
+ru=В КООПЕРАТИВЕ
+uk=У КООПЕРАТИВІ
+zh=合作中启用
+
+en=Use online too. Both players need the mod.
+fr=Actif aussi en ligne. Les deux joueurs doivent avoir le mod.
+it=Anche online. Entrambi i giocatori devono avere la mod.
+de=Auch online nutzen. Beide Spieler brauchen die Mod.
+es=Úsalo también en línea. Ambos jugadores necesitan el mod.
+nb=Brukes også på nett. Begge spillerne trenger modden.
+nl=Ook online gebruiken. Beide spelers hebben de mod nodig.
+sv=Används även online. Båda spelarna behöver modden.
+da=Også online. Begge spillere skal have modden.
+ru=Работает и по сети. Мод нужен обоим игрокам.
+uk=Працює і в онлайн-грі. Мод потрібен обом гравцям.
+zh=联机时也生效。双方都需安装此模组。
