@@ -123,7 +123,7 @@ const Sig kSigs[] = {
 // The running build's address and bytes of a signature.
 DWORD SigVA(const Sig& s) { return scc::VA(s.va, s.ubi); }
 const char* SigHex(const Sig& s) {
-    return scc::GameBuild() == scc::BUILD_UBI2015 && s.ubiHex ? s.ubiHex : s.hex;
+    return scc::UbiLayout() && s.ubiHex ? s.ubiHex : s.hex;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -568,6 +568,11 @@ bool Install() {
             ok = false;
         }
     for (int k = 0; k < kKinds; ++k) {
+        if (!kStates[k].vtable || !kStates[k].begin || !kStates[k].end) {
+            Log("%s state addresses are not mapped on this build; not installed", kKindName[k]);
+            ok = false;
+            continue;
+        }
         const DWORD* vt = reinterpret_cast<const DWORD*>(kStates[k].vtable);
         if (vt[SLOT_Begin / 4] != kStates[k].begin || vt[SLOT_End / 4] != kStates[k].end) {
             Log("%s state vtable %08lX does not match (+0xA4 %08lX, +0xAC %08lX)", kKindName[k], kStates[k].vtable,
